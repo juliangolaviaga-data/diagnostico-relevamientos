@@ -15,7 +15,7 @@ textarea{height:170px}.ok{color:#1a7f37}.mal{color:#cf222e}small{opacity:.75}
 table{border-collapse:collapse;font-size:12px;width:100%}td,th{border:1px solid var(--b);padding:3px 5px;text-align:left}
 .sc{overflow-x:auto}
 </style></head><body>
-<h1>Diagnóstico para la app de relevamientos</h1>
+<h1>Diagnóstico para la app de relevamientos <small>(v2)</small></h1><div id="aviso"></div>
 <small>Esta página no guarda nada fuera de tu teléfono. Haz las pruebas en orden y al final toca “Copiar resultados” para pegármelos en el chat.</small>
 
 <section><h2>1. Entorno y almacenamiento</h2>
@@ -62,8 +62,8 @@ table{border-collapse:collapse;font-size:12px;width:100%}td,th{border:1px solid 
 <section><h2>Resultados</h2>
 <button onclick="copiar()">Copiar resultados</button><textarea id="rep" placeholder="Aquí aparece el informe si no se puede copiar directo"></textarea></section>
 
-<script src="lib/jszip.min.js"></script>
-<script src="lib/exifr.lite.umd.js"></script>
+<script src="jszip.min.js"></script>
+<script src="exifr.lite.umd.js"></script>
 <script>
 const $=s=>document.querySelector(s),LOG={fotos:[]};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -84,16 +84,16 @@ async function testGps(){const l=[];LOG.gps={conexion:navigator.onLine?'con cone
 async function testFotos(files,origen){
  for(const f of files){
   const r={archivo:f.name,origen,KB:Math.round(f.size/1024),tipo:f.type};
-  try{const m=await exifr.parse(f);r.gps=m&&m.latitude!=null?m.latitude.toFixed(6)+', '+m.longitude.toFixed(6):'SIN GPS';r.hora_exif=hora(m&&m.DateTimeOriginal);r.equipo=m&&m.Model?((m.Make||'')+' '+m.Model).trim():'?'}catch(e){r.gps='SIN GPS';r.hora_exif='sin hora';r.equipo='?'}
+  try{if(typeof exifr==='undefined')throw new Error('exifr no cargado');const m=await exifr.parse(f);r.exif=m?'sí':'NO TRAE';r.gps=m&&m.latitude!=null?m.latitude.toFixed(6)+', '+m.longitude.toFixed(6):'SIN GPS';r.hora_exif=hora(m&&m.DateTimeOriginal);r.equipo=m&&m.Model?((m.Make||'')+' '+m.Model).trim():'?'}catch(e){r.exif='ERROR';r.gps='ERROR: '+e.message;r.hora_exif='-';r.equipo='-'}
   try{const t0=performance.now(),b=await createImageBitmap(f,{imageOrientation:'from-image'}),k=Math.min(1,1280/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);if(b.close)b.close();const x=await new Promise(rs=>c.toBlob(rs,'image/jpeg',0.7));r.reducida_KB=Math.round(x.size/1024);r.ms=Math.round(performance.now()-t0);r.px=c.width+'x'+c.height;if(!window._m)window._m=x}catch(e){r.reducida_KB='error: '+e.message}
   LOG.fotos.push(r);tabla();await new Promise(r=>setTimeout(r,0));
  }
 }
-function tabla(){const k=['archivo','origen','KB','gps','hora_exif','equipo','reducida_KB','ms','px'];out('r3','<table><tr>'+k.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+LOG.fotos.map(r=>'<tr>'+k.map(x=>'<td class="'+(x==='gps'?(r[x]==='SIN GPS'?'mal':'ok'):'')+'">'+esc(r[x]??'')+'</td>').join('')+'</tr>').join('')+'</table>')}
+function tabla(){const k=['archivo','origen','KB','exif','gps','hora_exif','equipo','reducida_KB','ms','px'];out('r3','<table><tr>'+k.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+LOG.fotos.map(r=>'<tr>'+k.map(x=>'<td class="'+(x==='gps'?(/^(SIN|ERROR)/.test(r[x])?'mal':'ok'):'')+'">'+esc(r[x]??'')+'</td>').join('')+'</tr>').join('')+'</table>')}
 const PTS=[['Poste de prueba 1 (prioridad 1)','ff00c800',-33.5,-62.9,'1 Riñon en fase & prueba'],['Poste de prueba 2 (prioridad 2)','ff00ffff',-33.501,-62.901,'Aislador <dañado>'],['Poste de prueba 3 (prioridad 3)','ff0000ff',-33.502,-62.902,'Poste inclinado']];
 const X=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 function kml(foto){return '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Prueba diagnóstico</name>'+PTS.map((p,i)=>'<Placemark><name>'+X(p[0])+'</name><Style><IconStyle><color>'+p[1]+'</color><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style><description>'+X('<b>'+X(p[4])+'</b>'+(i===0&&foto?'<br><img src="files/foto1.jpg" width="300">':'')+'<br><a href="https://www.google.com/maps/search/?api=1&query='+p[2]+','+p[3]+'">Abrir en Google Maps</a>')+'</description><Point><coordinates>'+p[3]+','+p[2]+',0</coordinates></Point></Placemark>').join('')+'</Document></kml>'}
-async function armar(){const z=new JSZip(),f=!!window._m;z.file('doc.kml',kml(f));if(f)z.file('files/foto1.jpg',window._m);return z.generateAsync({type:'blob',compression:'DEFLATE'})}
+async function armar(){if(typeof JSZip==='undefined')throw new Error('JSZip no cargado: faltan archivos');const z=new JSZip(),f=!!window._m;z.file('doc.kml',kml(f));if(f)z.file('files/foto1.jpg',window._m);return z.generateAsync({type:'blob',compression:'DEFLATE'})}
 async function compartir(t){
  const r={};try{
   const MIME={kmz:'application/vnd.google-earth.kmz',zip:'application/zip',kml:'application/vnd.google-earth.kml+xml'};
@@ -113,7 +113,11 @@ function parseEpec(t){const d={};for(const ln of t.split(/\r?\n/)){const l=ln.re
  const r=d['reclamo']||'';d.prioridad=r.includes('🔴')?3:r.includes('🟡')?2:r.includes('🟢')?1:null;d._ll=ll;return d}
 function testParser(){const bl=$('#txt').value.split(/(?=EPEC RELEVAMIENTO)/).filter(s=>s.trim().length>10),res=bl.map(parseEpec);LOG.parser=res.map(r=>({linea:r['línea']||r['linea'],piquete:r['piquete/vano'],estructura:r['estructura'],reclamo:r['reclamo'],prioridad:r.prioridad,obs:r['observacion']||r['observación'],coordenadas:r._ll}));
  const k=['linea','piquete','estructura','reclamo','prioridad','obs','coordenadas'];out('r5','<table><tr>'+k.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+LOG.parser.map(r=>'<tr>'+k.map(x=>'<td class="'+(x==='coordenadas'?(r[x]?'ok':'mal'):'')+'">'+esc(Array.isArray(r[x])?r[x].join(', '):(r[x]??'FALTA'))+'</td>').join('')+'</tr>').join('')+'</table>')}
-async function estadoSw(){const r={conexion:navigator.onLine?'con conexión':'SIN conexión',controlada:!!(navigator.serviceWorker&&navigator.serviceWorker.controller)};try{r.archivos_guardados=(await (await caches.open('diag-v1')).keys()).length}catch(e){r.archivos_guardados='error'}LOG.sw=r;out('r6',J(r))}
+async function estadoSw(){const r={conexion:navigator.onLine?'con conexión':'SIN conexión',controlada:!!(navigator.serviceWorker&&navigator.serviceWorker.controller)};try{r.archivos_guardados=(await (await caches.open('diag-v2')).keys()).map(k=>k.url.split('/').pop()||'(inicio)')}catch(e){r.archivos_guardados='error'}LOG.sw=r;out('r6',J(r))}
 async function copiar(){const t=JSON.stringify(LOG,null,1);$('#rep').value=t;try{await navigator.clipboard.writeText(t);alert('Copiado. Pégalo en el chat.')}catch(e){$('#rep').select()}}
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const ARCH=['index.html','sw.js','manifest.webmanifest','icon-192.png','icon-512.png','jszip.min.js','exifr.lite.umd.js'];
+async function chequeo(){const r={};for(const f of ARCH){try{const x=await fetch(f,{cache:'no-store'});r[f]=x.ok?'ok':'FALTA ('+x.status+')'}catch(e){r[f]=navigator.onLine?'ERROR':'sin red'}}r.JSZip=typeof JSZip!=='undefined'?'cargada':'NO CARGADA';r.exifr=typeof exifr!=='undefined'?'cargada':'NO CARGADA';LOG.archivos=r;
+ const mal=Object.entries(r).filter(([k,v])=>/FALTA|NO CARGADA|ERROR/.test(v));$('#aviso').innerHTML=mal.length?'<p class="mal"><b>Faltan archivos en el sitio:</b> '+esc(mal.map(([k,v])=>k+' → '+v).join(' · '))+'. Sube todos los archivos del zip a la misma carpeta del repositorio.</p>':'<p class="ok">Archivos de la página: todos cargados.</p>'}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>{LOG.sw_registro='error: '+e.message});
+addEventListener('load',chequeo);
 </script></body></html>

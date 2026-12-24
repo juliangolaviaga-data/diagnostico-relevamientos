@@ -15,7 +15,7 @@ textarea{height:170px}.ok{color:#1a7f37}.mal{color:#cf222e}small{opacity:.75}
 table{border-collapse:collapse;font-size:12px;width:100%}td,th{border:1px solid var(--b);padding:3px 5px;text-align:left}
 .sc{overflow-x:auto}
 </style></head><body>
-<h1>Diagnóstico para la app de relevamientos <small>(v4)</small></h1><div id="aviso"></div>
+<h1>Diagnóstico para la app de relevamientos <small>(v5)</small> <small id="net"></small></h1><div id="aviso"></div>
 <small>Esta página no guarda nada fuera de tu teléfono. Haz las pruebas en orden y al final toca “Copiar resultados” para pegármelos en el chat.</small>
 
 <section><h2>1. Entorno y almacenamiento</h2>
@@ -33,7 +33,7 @@ table{border-collapse:collapse;font-size:12px;width:100%}td,th{border:1px solid 
 <div class="sc" id="r3"></div></section>
 
 <section><h2>4. Crear y compartir un KMZ de prueba</h2>
-<small>Genera 3 puntos de ejemplo con 3 variantes (A, B, C) para ver cuál muestra bien Google Earth en el teléfono: colores, texto y foto. Toca primero “Preparar archivos” (antes de la prueba 3 para que lleve foto) y luego cada botón. Si compartir falla, prueba “Descargar KMZ”, abre Descargas y adjúntalo desde WhatsApp.</small><br>
+<small>Genera 3 puntos de ejemplo con 3 variantes (D, E, F) para ver cuál muestra bien Google Earth en el teléfono: colores, texto y foto. Toca primero “Preparar archivos” (antes de la prueba 3 para que lleve foto) y luego cada botón. Si compartir falla, prueba “Descargar KMZ”, abre Descargas y adjúntalo desde WhatsApp.</small><br>
 <button onclick="preparar()">1. Preparar archivos</button><br>
 <button onclick="compartir('kmz')">Compartir KMZ</button>
 <button onclick="compartir('zip')">Compartir zip</button>
@@ -96,13 +96,15 @@ async function testFotos(files,origen){
  }
 }
 function tabla(){const k=['archivo','origen','KB','gps','gps_xmp','rel_alt','hora_exif','equipo','reducida_KB'];out('r3','<table><tr>'+k.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+LOG.fotos.map(r=>'<tr>'+k.map(x=>'<td class="'+(x==='gps'?(/^(SIN|ERROR|VAC)/.test(r[x])?'mal':'ok'):x==='gps_xmp'?(r[x]==='no'?'':'ok'):'')+'">'+esc(r[x]??'')+'</td>').join('')+'</tr>').join('')+'</table>')}
-const PTS=[['🟢 A · HTML + ícono propio','verde',-33.5,-62.9,'1 Riñon en fase & prueba','html'],['🟡 B · texto plano + ícono propio','amarillo',-33.501,-62.901,'Aislador <dañado>','txt'],['🔴 C · texto plano + ícono de Google','https://maps.google.com/mapfiles/kml/paddle/red-circle.png',-33.502,-62.902,'Poste inclinado','txt']];
+const PTS=[['🟢 D · estilo compartido','#sVerde',-33.5,-62.9,'1 Riñon en fase','Prioridad 1 (verde)'],['🟡 E · StyleMap','#mAmarillo',-33.501,-62.901,'Aislador dañado','Prioridad 2 (amarillo)'],['🔴 F · ícono blanco teñido','',-33.502,-62.902,'Poste inclinado','Prioridad 3 (rojo)']];
+const FOLD=['🟢 Prioridad 1','🟡 Prioridad 2','🔴 Prioridad 3'];
 const X=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-function kml(foto){return '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Prueba diagnóstico 2</name>'+PTS.map((p,i)=>{const ic=p[1].startsWith('http')?p[1]:'files/'+p[1]+'.png',url='https://www.google.com/maps/search/?api=1&query='+p[2]+','+p[3];
- const d=p[5]==='html'?'<![CDATA[<b>'+X(p[4])+'</b>'+(foto?'<br><img src="files/foto1.jpg" width="300">':'')+'<br><a href="'+url+'">Abrir en Google Maps</a>]]>':X('Prioridad '+(i+1)+'\n'+p[4]+'\n'+url);
- return '<Placemark><name>'+X(p[0])+'</name><Style><IconStyle><scale>1.2</scale><Icon><href>'+ic+'</href></Icon></IconStyle></Style><description>'+d+'</description><Point><coordinates>'+p[3]+','+p[2]+',0</coordinates></Point></Placemark>'}).join('')+'</Document></kml>'}
+function kml(foto){const ic=n=>'<IconStyle><scale>1.2</scale><Icon><href>files/'+n+'.png</href></Icon></IconStyle>';
+ const st='<Style id="sVerde">'+ic('verde')+'</Style><Style id="sAmarillo">'+ic('amarillo')+'</Style><StyleMap id="mAmarillo"><Pair><key>normal</key><styleUrl>#sAmarillo</styleUrl></Pair><Pair><key>highlight</key><styleUrl>#sAmarillo</styleUrl></Pair></StyleMap>';
+ return '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Prueba diagnóstico 3</name>'+st+PTS.map((p,i)=>{const s=p[1]?'<styleUrl>'+p[1]+'</styleUrl>':'<Style><IconStyle><color>ff0000ff</color><scale>1.2</scale><Icon><href>files/blanco.png</href></Icon></IconStyle></Style>';
+ return '<Folder><name>'+FOLD[i]+'</name><Placemark><name>'+X(p[0])+'</name>'+s+'<description>'+X(p[5]+'\n'+p[4])+'</description><Point><coordinates>'+p[3]+','+p[2]+',0</coordinates></Point></Placemark></Folder>'}).join('')+'</Document></kml>'}
 function icono(c){return new Promise(r=>{const k=document.createElement('canvas');k.width=k.height=64;const g=k.getContext('2d');g.fillStyle=c;g.strokeStyle='#fff';g.lineWidth=5;g.beginPath();g.arc(32,32,26,0,7);g.fill();g.stroke();k.toBlob(r,'image/png')})}
-async function armar(){if(typeof JSZip==='undefined')throw new Error('JSZip no cargado: faltan archivos');const z=new JSZip(),f=!!window._m;z.file('doc.kml',kml(f));z.file('files/verde.png',await icono('#1a9c3a'));z.file('files/amarillo.png',await icono('#f2c200'));if(f)z.file('files/foto1.jpg',window._m);return z.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.google-earth.kmz'})}
+async function armar(){if(typeof JSZip==='undefined')throw new Error('JSZip no cargado: faltan archivos');const z=new JSZip(),f=!!window._m;z.file('doc.kml',kml(f));z.file('files/verde.png',await icono('#1a9c3a'));z.file('files/amarillo.png',await icono('#f2c200'));z.file('files/blanco.png',await icono('#ffffff'));if(f)z.file('files/foto1.jpg',window._m);return z.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.google-earth.kmz'})}
 const PRE={};
 async function preparar(){try{const z=await armar();PRE.kmz=new File([z],'prueba.kmz',{type:'application/vnd.google-earth.kmz'});PRE.zip=new File([z],'prueba.zip',{type:'application/zip'});PRE.kml=new File([kml(false)],'prueba.kml',{type:'application/vnd.google-earth.kml+xml'});PRE.txt=new File(['prueba de compartir'],'prueba.txt',{type:'text/plain'});if(window._m)PRE.jpg=new File([window._m],'prueba.jpg',{type:'image/jpeg'});out('r4','Listo: '+Object.keys(PRE).join(', ')+(window._m?'':' (sin jpg: primero reduce una foto en la prueba 3)'))}catch(e){out('r4','Error al preparar: '+esc(e.message))}}
 function compartir(t){
@@ -118,11 +120,12 @@ function parseEpec(t){const d={};for(const ln of t.split(/\r?\n/)){const l=ln.re
  const r=d['reclamo']||'';d.prioridad=r.includes('🔴')?3:r.includes('🟡')?2:r.includes('🟢')?1:null;d._ll=ll;return d}
 function testParser(){const bl=$('#txt').value.split(/(?=EPEC RELEVAMIENTO)/).filter(s=>s.trim().length>10),res=bl.map(parseEpec);LOG.parser=res.map(r=>({linea:r['línea']||r['linea'],piquete:r['piquete/vano'],estructura:r['estructura'],reclamo:r['reclamo'],prioridad:r.prioridad,obs:r['observacion']||r['observación'],coordenadas:r._ll}));
  const k=['linea','piquete','estructura','reclamo','prioridad','obs','coordenadas'];out('r5','<table><tr>'+k.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+LOG.parser.map(r=>'<tr>'+k.map(x=>'<td class="'+(x==='coordenadas'?(r[x]?'ok':'mal'):'')+'">'+esc(Array.isArray(r[x])?r[x].join(', '):(r[x]??'FALTA'))+'</td>').join('')+'</tr>').join('')+'</table>')}
-async function estadoSw(){const r={conexion:navigator.onLine?'con conexión':'SIN conexión',controlada:!!(navigator.serviceWorker&&navigator.serviceWorker.controller)};try{r.archivos_guardados=(await (await caches.open('diag-v4')).keys()).map(k=>k.url.split('/').pop()||'(inicio)')}catch(e){r.archivos_guardados='error'}LOG.sw=r;out('r6',J(r))}
+async function estadoSw(){const r={conexion:navigator.onLine?'con conexión':'SIN conexión',controlada:!!(navigator.serviceWorker&&navigator.serviceWorker.controller)};try{r.archivos_guardados=(await (await caches.open('diag-v5')).keys()).map(k=>k.url.split('/').pop()||'(inicio)')}catch(e){r.archivos_guardados='error'}LOG.sw=r;out('r6',J(r))}
 async function copiar(){const t=JSON.stringify(LOG,null,1);$('#rep').value=t;try{await navigator.clipboard.writeText(t);alert('Copiado. Pégalo en el chat.')}catch(e){$('#rep').select()}}
 const ARCH=['index.html','sw.js','manifest.webmanifest','icon-192.png','icon-512.png','jszip.min.js','exifr.full.umd.js'];
 async function chequeo(){const r={};for(const f of ARCH){try{const x=await fetch(f,{cache:'no-store'});r[f]=x.ok?'ok':'FALTA ('+x.status+')'}catch(e){r[f]=navigator.onLine?'ERROR':'sin red'}}r.JSZip=typeof JSZip!=='undefined'?'cargada':'NO CARGADA';r.exifr=typeof exifr!=='undefined'?'cargada':'NO CARGADA';LOG.archivos=r;
  const mal=Object.entries(r).filter(([k,v])=>/FALTA|NO CARGADA|ERROR/.test(v));$('#aviso').innerHTML=mal.length?'<p class="mal"><b>Faltan archivos en el sitio:</b> '+esc(mal.map(([k,v])=>k+' → '+v).join(' · '))+'. Sube todos los archivos del zip a la misma carpeta del repositorio.</p>':'<p class="ok">Archivos de la página: todos cargados.</p>'}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>{LOG.sw_registro='error: '+e.message});
 addEventListener('load',chequeo);
+const net=()=>{$('#net').textContent=navigator.onLine?'🟢 con conexión':'🔴 SIN conexión';};addEventListener('online',net);addEventListener('offline',net);net();
 </script></body></html>

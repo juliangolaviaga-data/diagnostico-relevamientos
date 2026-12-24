@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnóstico Relevamientos</title>
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1f6feb">
+<style>
+:root{color-scheme:light dark;--b:#c9ced6;--c:#1f6feb}
+body{font:16px/1.4 system-ui,sans-serif;margin:0;padding:12px;max-width:720px;margin:auto}
+h1{font-size:1.3rem}h2{font-size:1.05rem;margin:0 0 6px}
+section{border:1px solid var(--b);border-radius:10px;padding:12px;margin:12px 0}
+button,label.btn{display:inline-block;background:var(--c);color:#fff;border:0;border-radius:8px;padding:10px 14px;margin:4px 4px 4px 0;font-size:1rem;cursor:pointer}
+input[type=file]{display:none}
+pre,textarea{width:100%;box-sizing:border-box;font:12px/1.35 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;border:1px solid var(--b);border-radius:8px;padding:8px;background:transparent;color:inherit}
+textarea{height:170px}.ok{color:#1a7f37}.mal{color:#cf222e}small{opacity:.75}
+table{border-collapse:collapse;font-size:12px;width:100%}td,th{border:1px solid var(--b);padding:3px 5px;text-align:left}
+.sc{overflow-x:auto}
+</style></head><body>
+<h1>Diagnóstico para la app de relevamientos</h1>
+<small>Esta página no guarda nada fuera de tu teléfono. Haz las pruebas en orden y al final toca “Copiar resultados” para pegármelos en el chat.</small>
+
+<section><h2>1. Entorno y almacenamiento</h2>
+<button onclick="testEntorno()">Probar</button><pre id="r1"></pre></section>
+
+<section><h2>2. GPS del teléfono</h2>
+<small>Hazla al aire libre. Después repítela en modo avión, sin datos ni wifi: el GPS debería seguir andando.</small><br>
+<button onclick="testGps()">Medir 3 veces</button><pre id="r2"></pre></section>
+
+<section><h2>3. Fotos: ubicación, hora y peso</h2>
+<small>Elige fotos tomadas con la cámara del teléfono y, si tienes, del dron. Si el sistema te ofrece dos selectores (“Fotos” y “Archivos”), prueba con cada uno.</small><br>
+<label class="btn">Elegir fotos<input type="file" accept="image/*" multiple onchange="testFotos(this.files,'galería/selector');this.value=''"></label>
+<label class="btn">Sacar foto ahora<input type="file" accept="image/*" capture="environment" onchange="testFotos(this.files,'cámara directa');this.value=''"></label>
+<button onclick="LOG.fotos=[];out('r3','')">Borrar lista</button>
+<div class="sc" id="r3"></div></section>
+
+<section><h2>4. Crear y compartir un KMZ de prueba</h2>
+<small>Incluye 3 puntos de ejemplo (verde, amarillo, rojo) y la primera foto reducida de la prueba 3, si hay. Prueba compartir hacia WhatsApp y abrirlo con Google Earth.</small><br>
+<button onclick="compartir('kmz')">Compartir KMZ</button>
+<button onclick="compartir('zip')">Compartir como zip</button>
+<button onclick="compartir('kml')">Compartir KML</button>
+<button onclick="descargar()">Descargar KMZ</button><pre id="r4"></pre></section>
+
+<section><h2>5. Lector del texto de EPEC</h2>
+<textarea id="txt">*EPEC RELEVAMIENTO 1.8.0*
+
+• *División:* Ejemplo
+• *Línea:* LAT 66 KV E.T. A - E.T. B
+• *Piquete/Vano:* S/N-S/N
+• *Estructura:* Estructura de Hormigón Armado
+• *Reclamo:* Conductor 🟢
+• *Observacion:* 1 Riñon en fase
+• *Ubicación:* www.google.com/maps/place/-33.500000,-62.900000</textarea>
+<small>Puedes borrar y pegar uno o varios textos reales.</small><br>
+<button onclick="testParser()">Leer</button><div class="sc" id="r5"></div></section>
+
+<section><h2>6. Prueba sin conexión e instalación</h2>
+<ol><li>Con señal, abre esta página y toca “Estado” (debe decir activo).</li>
+<li>Menú de Chrome ⋮ → “Instalar app” o “Agregar a pantalla de inicio”.</li>
+<li>Activa modo avión y abre la app instalada desde el ícono.</li>
+<li>Repite las pruebas 1 a 5 sin conexión.</li></ol>
+<button onclick="estadoSw()">Estado</button><pre id="r6"></pre></section>
+
+<section><h2>Resultados</h2>
+<button onclick="copiar()">Copiar resultados</button><textarea id="rep" placeholder="Aquí aparece el informe si no se puede copiar directo"></textarea></section>
+
+<script src="lib/jszip.min.js"></script>
+<script src="lib/exifr.lite.umd.js"></script>
+<script>
+const $=s=>document.querySelector(s),LOG={fotos:[]};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const out=(id,h)=>{$('#'+id).innerHTML=h};
+const J=o=>esc(JSON.stringify(o,null,1));
+const hora=d=>d instanceof Date&&!isNaN(d)?d.toISOString().replace('T',' ').slice(0,19):'sin hora';
+
+function idbTest(){return new Promise((res,rej)=>{const q=indexedDB.open('diag',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onerror=()=>rej(q.error);q.onsuccess=()=>{const db=q.result,tx=db.transaction('k','readwrite');tx.objectStore('k').put(new Blob([new Uint8Array(1048576)]),'b');tx.oncomplete=()=>{const g=db.transaction('k').objectStore('k').get('b');g.onsuccess=()=>{db.close();res(g.result&&g.result.size===1048576?'ok (1 MB guardado y leído)':'datos distintos')};g.onerror=()=>rej(g.error)};tx.onerror=()=>rej(tx.error)}})}
+async function testEntorno(){
+ const r={navegador:navigator.userAgent,conexion:navigator.onLine?'con conexión':'SIN conexión',https:isSecureContext,instalada:matchMedia('(display-mode: standalone)').matches,service_worker:'serviceWorker' in navigator?(navigator.serviceWorker.controller?'activo':'aún no controla'):'no soportado',compartir:!!navigator.share,compartir_archivos:!!navigator.canShare,memoria_js_MB:performance.memory?Math.round(performance.memory.jsHeapSizeLimit/1048576):'n/d'};
+ try{r.almacenamiento_persistente=await navigator.storage.persist()}catch(e){r.almacenamiento_persistente='error'}
+ try{const e=await navigator.storage.estimate();r.cuota_MB=Math.round(e.quota/1048576);r.usado_MB=Math.round(e.usage/1048576)}catch(e){}
+ try{r.indexeddb=await idbTest()}catch(e){r.indexeddb='error: '+e.message}
+ LOG.entorno=r;out('r1',J(r));
+}
+const gps1=()=>new Promise(res=>{const t=Date.now(),s=()=>((Date.now()-t)/1000).toFixed(1);navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude.toFixed(6),lon:p.coords.longitude.toFixed(6),precision_m:Math.round(p.coords.accuracy),seg:s()}),e=>res({error:e.message,seg:s()}),{enableHighAccuracy:true,timeout:45000,maximumAge:0})});
+async function testGps(){const l=[];LOG.gps={conexion:navigator.onLine?'con conexión':'SIN conexión',lecturas:l};for(let i=0;i<3;i++){out('r2',J(LOG.gps)+'\nmidiendo…');l.push(await gps1())}out('r2',J(LOG.gps))}
+async function testFotos(files,origen){
+ for(const f of files){
+  const r={archivo:f.name,origen,KB:Math.round(f.size/1024),tipo:f.type};
+  try{const m=await exifr.parse(f);r.gps=m&&m.latitude!=null?m.latitude.toFixed(6)+', '+m.longitude.toFixed(6):'SIN GPS';r.hora_exif=hora(m&&m.DateTimeOriginal);r.equipo=m&&m.Model?((m.Make||'')+' '+m.Model).trim():'?'}catch(e){r.gps='SIN GPS';r.hora_exif='sin hora';r.equipo='?'}
+  try{const t0=performance.now(),b=await createImageBitmap(f,{imageOrientation:'from-image'}),k=Math.min(1,1280/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);if(b.close)b.close();const x=await new Promise(rs=>c.toBlob(rs,'image/jpeg',0.7));r.reducida_KB=Math.round(x.size/1024);r.ms=Math.round(performance.now()-t0);r.px=c.width+'x'+c.height;if(!window._m)window._m=x}catch(e){r.reducida_KB='error: '+e.message}
+  LOG.fotos.push(r);tabla();await new Promise(r=>setTimeout(r,0));
+ }
+}
+function tabla(){const k=['archivo','origen','KB','gps','hora_exif','equipo','reducida_KB','ms','px'];out('r3','<table><tr>'+k.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+LOG.fotos.map(r=>'<tr>'+k.map(x=>'<td class="'+(x==='gps'?(r[x]==='SIN GPS'?'mal':'ok'):'')+'">'+esc(r[x]??'')+'</td>').join('')+'</tr>').join('')+'</table>')}
+const PTS=[['Poste de prueba 1 (prioridad 1)','ff00c800',-33.5,-62.9,'1 Riñon en fase & prueba'],['Poste de prueba 2 (prioridad 2)','ff00ffff',-33.501,-62.901,'Aislador <dañado>'],['Poste de prueba 3 (prioridad 3)','ff0000ff',-33.502,-62.902,'Poste inclinado']];
+const X=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function kml(foto){return '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Prueba diagnóstico</name>'+PTS.map((p,i)=>'<Placemark><name>'+X(p[0])+'</name><Style><IconStyle><color>'+p[1]+'</color><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style><description>'+X('<b>'+X(p[4])+'</b>'+(i===0&&foto?'<br><img src="files/foto1.jpg" width="300">':'')+'<br><a href="https://www.google.com/maps/search/?api=1&query='+p[2]+','+p[3]+'">Abrir en Google Maps</a>')+'</description><Point><coordinates>'+p[3]+','+p[2]+',0</coordinates></Point></Placemark>').join('')+'</Document></kml>'}
+async function armar(){const z=new JSZip(),f=!!window._m;z.file('doc.kml',kml(f));if(f)z.file('files/foto1.jpg',window._m);return z.generateAsync({type:'blob',compression:'DEFLATE'})}
+async function compartir(t){
+ const r={};try{
+  const MIME={kmz:'application/vnd.google-earth.kmz',zip:'application/zip',kml:'application/vnd.google-earth.kml+xml'};
+  let blob=await armar(),name='prueba.'+(t==='zip'?'zip':'kmz');
+  if(t==='kml'){blob=new Blob([kml(false)],{type:MIME.kml});name='prueba.kml'}
+  r.KB=Math.round(blob.size/1024);r.con_foto=!!window._m;
+  const file=new File([blob],name,{type:MIME[t]});
+  r.canShare=navigator.canShare?navigator.canShare({files:[file]}):'no existe';
+  if(r.canShare===true){try{await navigator.share({files:[file],title:'Prueba relevamiento'});r.share='enviado desde el menú (confirma que llegó)'}catch(e){r.share=e.name==='AbortError'?'cancelado por ti':'error: '+e.name+' '+e.message}}else r.share='no permitido: usa Descargar';
+ }catch(e){r.error=e.message}
+ (LOG.compartir=LOG.compartir||{})[t]=r;out('r4',J(LOG.compartir));
+}
+async function descargar(){try{const b=await armar(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='prueba.kmz';document.body.appendChild(a);a.click();a.remove();LOG.descarga='intentada (revisa Descargas)'}catch(e){LOG.descarga='error: '+e.message}out('r4',J(LOG.compartir||{})+'\ndescarga: '+LOG.descarga)}
+function parseEpec(t){const d={};for(const ln of t.split(/\r?\n/)){const l=ln.replace(/[*•_]/g,'').trim(),i=l.indexOf(':');if(i>0)d[l.slice(0,i).trim().toLowerCase()]=l.slice(i+1).trim()}
+ const u=d['ubicación']||d['ubicacion']||'';let m=u.match(/(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/)||u.match(/(-?\d{1,3}(?:[.,]\d+)?)\s*,\s*(-?\d{1,3}(?:[.,]\d+)?)/);
+ let ll=null;if(m){const a=parseFloat(m[1].replace(',','.')),b=parseFloat(m[2].replace(',','.'));if(a>=-90&&a<=90&&b>=-180&&b<=180)ll=[a,b]}
+ const r=d['reclamo']||'';d.prioridad=r.includes('🔴')?3:r.includes('🟡')?2:r.includes('🟢')?1:null;d._ll=ll;return d}
+function testParser(){const bl=$('#txt').value.split(/(?=EPEC RELEVAMIENTO)/).filter(s=>s.trim().length>10),res=bl.map(parseEpec);LOG.parser=res.map(r=>({linea:r['línea']||r['linea'],piquete:r['piquete/vano'],estructura:r['estructura'],reclamo:r['reclamo'],prioridad:r.prioridad,obs:r['observacion']||r['observación'],coordenadas:r._ll}));
+ const k=['linea','piquete','estructura','reclamo','prioridad','obs','coordenadas'];out('r5','<table><tr>'+k.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+LOG.parser.map(r=>'<tr>'+k.map(x=>'<td class="'+(x==='coordenadas'?(r[x]?'ok':'mal'):'')+'">'+esc(Array.isArray(r[x])?r[x].join(', '):(r[x]??'FALTA'))+'</td>').join('')+'</tr>').join('')+'</table>')}
+async function estadoSw(){const r={conexion:navigator.onLine?'con conexión':'SIN conexión',controlada:!!(navigator.serviceWorker&&navigator.serviceWorker.controller)};try{r.archivos_guardados=(await (await caches.open('diag-v1')).keys()).length}catch(e){r.archivos_guardados='error'}LOG.sw=r;out('r6',J(r))}
+async function copiar(){const t=JSON.stringify(LOG,null,1);$('#rep').value=t;try{await navigator.clipboard.writeText(t);alert('Copiado. Pégalo en el chat.')}catch(e){$('#rep').select()}}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
